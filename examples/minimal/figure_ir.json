@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "case_id": "synthetic-interface-example",
+  "title": "Synthetic apparatus interface example (not an official case)",
+  "canvas": {
+    "width": 1600,
+    "height": 900,
+    "background": "#FFFFFF",
+    "font_family": "DejaVu Sans, Arial, sans-serif"
+  },
+  "sources": [
+    {
+      "id": "SYN1",
+      "file": "synthetic_method.txt",
+      "locator": "lines 2-3",
+      "version": "synthetic example v1",
+      "kind": "text"
+    }
+  ],
+  "nodes": [
+    {"id": "feed", "label": "Feed reservoir", "kind": "input", "shape": "beaker", "rank": 0, "source_ids": ["SYN1"]},
+    {"id": "pump", "label": "Pump", "kind": "apparatus", "shape": "pump", "rank": 1, "source_ids": ["SYN1"]},
+    {"id": "reactor", "label": "Reactor", "kind": "apparatus", "shape": "reactor", "rank": 2, "source_ids": ["SYN1"]},
+    {"id": "product", "label": "Product outlet", "kind": "output", "rank": 3, "source_ids": ["SYN1"]},
+    {"id": "sensor", "label": "Sensor", "kind": "apparatus", "shape": "sensor", "rank": 3, "source_ids": ["SYN1"]}
+  ],
+  "edges": [
+    {"id": "water1", "from": "feed", "to": "pump", "kind": "material", "label": "water", "source_ids": ["SYN1"]},
+    {"id": "water2", "from": "pump", "to": "reactor", "kind": "material", "label": "water", "source_ids": ["SYN1"]},
+    {"id": "water3", "from": "reactor", "to": "product", "kind": "material", "label": "treated water", "source_ids": ["SYN1"]},
+    {"id": "signal1", "from": "reactor", "to": "sensor", "kind": "information", "label": "signal", "source_ids": ["SYN1"]}
+  ],
+  "legends": [
+    {"kind": "material", "label": "Material flow"},
+    {"kind": "information", "label": "Information flow"}
+  ],
+  "uncertainties": [],
+  "changes": [
+    {"description": "Created solely to demonstrate the Skill interface; no official case content used.", "target_ids": ["feed", "pump", "reactor", "product", "sensor"], "source_ids": ["SYN1"], "reason": "minimal synthetic example"}
+  ]
+}

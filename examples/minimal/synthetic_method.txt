@@ -1,0 +1,3 @@
+SYNTHETIC INTERFACE EXAMPLE — NOT AN OFFICIAL CASE OR EXPERIMENTAL PROTOCOL.
+Line 2: A feed reservoir supplies water to a pump, which delivers it to a reactor; treated water leaves through a product outlet.
+Line 3: A sensor receives an information signal from the reactor. No recycle stream or numerical operating condition is specified.
