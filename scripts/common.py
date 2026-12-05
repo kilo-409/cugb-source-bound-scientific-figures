@@ -74,6 +74,19 @@ def wrap_text(text: str, max_units: float) -> list[str]:
         current = ""
         tokens = re.findall(r"[A-Za-z0-9_+./%×=<>-]+\s*|\s+|.", paragraph)
         for token in tokens:
+            if display_width(token.rstrip()) > max_units:
+                if current.strip():
+                    lines.append(current.rstrip())
+                current = ""
+                piece = ""
+                for character in token:
+                    if piece and display_width(piece + character) > max_units:
+                        lines.append(piece.rstrip())
+                        piece = character.lstrip()
+                    else:
+                        piece += character
+                current = piece
+                continue
             candidate = current + token
             if current and display_width(candidate.rstrip()) > max_units:
                 lines.append(current.rstrip())

@@ -212,10 +212,15 @@ def main() -> int:
             try:
                 from PIL import Image, ImageChops
                 with Image.open(fresh_png) as image:
-                    rgb = image.convert("RGB")
+                    if "A" in image.getbands() or "transparency" in image.info:
+                        rgba = image.convert("RGBA")
+                        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                        rgb = Image.alpha_composite(background, rgba).convert("RGB")
+                    else:
+                        rgb = image.convert("RGB")
                     background = Image.new("RGB", rgb.size, "white")
                     if ImageChops.difference(rgb, background).getbbox() is None:
-                        errors.append("PNG is blank white")
+                        errors.append("PNG is blank after alpha compositing on white")
             except ImportError:
                 report["blank_png_check"] = "Pillow unavailable; visual inspection required"
             pdftotext = shutil.which("pdftotext")

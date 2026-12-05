@@ -44,7 +44,7 @@ The example is explicitly synthetic and demonstrates only the interface. It is n
 - `scripts/chart_build.py`: actual-data charts and mapping reports.
 - `scripts/export_svg.py`: renderer fallback and mechanical export checks.
 - `scripts/check_result.py`: original output-contract and artifact checks.
-- `tests/test_tools.py`: thirteen synthetic regression tests covering scientific, editing, export, and contract failures.
+- `tests/test_tools.py`: nineteen synthetic regression tests covering scientific, editing, export, and contract failures.
 
 ## Self-test
 

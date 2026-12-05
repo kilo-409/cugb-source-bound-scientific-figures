@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from common import dump_json, load_json, valid_id, wrap_text
+from common import display_width, dump_json, load_json, valid_id, wrap_text
 from evidence import default_source_root, targeted_uncertainties, validate_ledger, validate_references
 from layout import compute_layout
 
@@ -206,6 +206,8 @@ def validate(ir: dict[str, Any], source_root: str | Path | None = None, verify_f
                 if needed <= available_height or font_size <= 12:
                     break
                 font_size -= 1
+            if any(display_width(line) * font_size > text_width + 1 for line in lines + sublines):
+                findings.error("text_width_overflow", "A rendered text line exceeds the available node width.", node_id)
             if needed > available_height + 1:
                 findings.error("text_overflow", "Complete label/sublabel cannot fit at the 12-unit legibility bound; enlarge node or canvas.", node_id)
             if font_size < 12:

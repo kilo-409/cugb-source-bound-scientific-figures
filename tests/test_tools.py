@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 import json
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from chart_build import render  # noqa: E402
 from check_result import required_fields  # noqa: E402
 from common import load_json  # noqa: E402
 from ir_validate import validate  # noqa: E402
+from layout import compute_layout  # noqa: E402
 from svg_build import build_svg  # noqa: E402
 from svg_edit import EditError, edit_svg  # noqa: E402
 
@@ -193,6 +195,74 @@ class FigureToolsTest(unittest.TestCase):
             value = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(value["status"], "failed")
             self.assertFalse(value["outputs_committed"])
+
+    def test_automatic_topological_ranks(self) -> None:
+        changed = copy.deepcopy(self.ir)
+        for node in changed["nodes"]:
+            node.pop("rank", None)
+        self.assertTrue(validate(changed, source_root=self.source_root)["valid"])
+        positioned, _ = compute_layout(changed)
+        ranks = {node["id"]: node["rank"] for node in positioned["nodes"]}
+        self.assertEqual(ranks, {"feed": 0, "pump": 1, "reactor": 2, "product": 3, "sensor": 3})
+        self.assertEqual(len({node["x"] for node in positioned["nodes"]}), 4)
+
+    def test_tspan_edit_and_invalid_path_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            source = base / "original.svg"
+            source.write_text("<svg xmlns='http://www.w3.org/2000/svg'><text id='label'><tspan id='part'>Old</tspan></text></svg>", encoding="utf-8")
+            sources = [{"id": "S1", "file": "original.svg", "locator": "tspan part"}]
+            edited = base / "edited.svg"
+            edit_svg(source, edited, {"sources": sources, "operations": [{"op": "replace_text", "target": "part", "new": "New", "source_ids": ["S1"], "reason": "correction"}]})
+            self.assertIn("New", edited.read_text(encoding="utf-8"))
+            with self.assertRaises(EditError):
+                edit_svg(source, base / "invalid.svg", {"sources": sources, "operations": [{"op": "add_path", "id": "bad", "d": "this is not a path", "source_ids": ["S1"], "reason": "probe"}]})
+
+    def test_unbroken_long_label_is_wrapped_or_rejected(self) -> None:
+        changed = copy.deepcopy(self.ir)
+        changed["nodes"][0]["label"] = "A" * 200
+        report = validate(changed, source_root=self.source_root)
+        self.assertFalse(report["valid"])
+        self.assertTrue({"text_overflow", "text_width_overflow"}.intersection(item["code"] for item in report["errors"]))
+
+    def test_chart_must_cite_actual_data_file(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            (base / "actual.csv").write_text("x,y\n1,2\n", encoding="utf-8")
+            (base / "declared.csv").write_text("x,y\n9,9\n", encoding="utf-8")
+            spec = {
+                "schema_version": "1.0", "case_id": "synthetic", "data": str(base / "actual.csv"), "chart_type": "line",
+                "sources": [{"id": "S1", "file": "declared.csv", "locator": "all rows"}],
+                "series": [{"id": "s1", "label": "S", "x_column": "x", "y_column": "y", "source_ids": ["S1"]}],
+            }
+            with self.assertRaisesRegex(ValueError, "plotted data file"):
+                render(spec, base / "out")
+
+    def test_artifact_outside_output_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "output"
+            output.mkdir()
+            external = base / "external.svg"
+            external.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+            case = base / "case.json"
+            result = base / "result.json"
+            case.write_text(json.dumps({"case_id": "c1", "output_contract": {"properties": {"main_result": {"type": "string"}}}}), encoding="utf-8")
+            result.write_text(json.dumps({"case_id": "c1", "status": "complete", "main_result": str(external), "sources": [], "uncertainties": [], "changes": [], "verification": {}}), encoding="utf-8")
+            process = subprocess.run([sys.executable, str(ROOT / "scripts/check_result.py"), "--case", str(case), "--result", str(result), "--output-dir", str(output), "--report", str(base / "check.json")], capture_output=True, text=True, timeout=30, check=False)
+            self.assertEqual(process.returncode, 2)
+            self.assertIn("outside output", json.loads((base / "check.json").read_text(encoding="utf-8"))["errors"][0])
+
+    @unittest.skipUnless(importlib.util.find_spec("cairosvg"), "CairoSVG renderer not installed")
+    def test_transparent_blank_export_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            empty = base / "empty.svg"
+            empty.write_text("<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'/>", encoding="utf-8")
+            report = base / "blank.json"
+            process = subprocess.run([sys.executable, str(ROOT / "scripts/export_svg.py"), str(empty), "--out-dir", str(base), "--png-width", "100", "--report", str(report)], capture_output=True, text=True, timeout=60, check=False)
+            self.assertEqual(process.returncode, 2)
+            self.assertTrue(any("blank" in error for error in json.loads(report.read_text(encoding="utf-8"))["errors"]))
 
 
 if __name__ == "__main__":

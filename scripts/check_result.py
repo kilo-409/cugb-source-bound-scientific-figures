@@ -110,7 +110,7 @@ def main() -> int:
             candidate = None
             source_context = any(segment in path.lower() for segment in ("sources[", "sources.", "source_inventory", "evidence[", "provenance["))
             if isinstance(value, str) and Path(value).suffix.lower() in ARTIFACT_SUFFIXES and not source_context:
-                if any(token in path.lower() for token in ("artifact", "output", "file", "figure", "export", "editable", "preview", "result_path", "deliverable")):
+                if any(token in path.lower() for token in ("artifact", "output", "file", "figure", "export", "editable", "preview", "result", "deliverable")):
                     candidate = value
             if candidate:
                 resolved = Path(candidate) if Path(candidate).is_absolute() else output_dir / candidate
@@ -123,7 +123,7 @@ def main() -> int:
                 if not exists:
                     errors.append(f"Declared artifact does not exist: {candidate} ({path})")
                 elif not inside_output:
-                    warnings.append(f"Declared artifact is outside output directory: {candidate}")
+                    errors.append(f"Declared artifact is outside output directory: {candidate}")
         if not checked_artifacts and result.get("status") != "failed":
             errors.append("No verifiable artifact paths found in result.json")
         keys = {path.rsplit(".", 1)[-1].lower() for path, _ in walk(result)}

@@ -7,6 +7,7 @@ import copy
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -107,7 +108,7 @@ def require_provenance(operation: dict[str, Any], declared: set[str]) -> None:
 
 
 def replace_text(document: minidom.Document, target: minidom.Element, operation: dict[str, Any]) -> None:
-    if target.localName == "text":
+    if target.localName in {"text", "tspan"}:
         text_item = target
     else:
         descendants = [item for item in elements(target) if item.localName == "text" and item is not target]
@@ -151,6 +152,54 @@ def add_arrow(document: minidom.Document, root: minidom.Element, parent: minidom
             "font-family": operation.get("font_family", "Arial, sans-serif"), "fill": color,
         })
         text.appendChild(document.createTextNode(str(operation["label"])))
+
+
+def valid_path_data(value: str) -> bool:
+    """Validate SVG path command arity and numeric tokens before accepting geometry."""
+    token_pattern = re.compile(r"[MmZzLlHhVvCcSsQqTtAa]|[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?|[\s,]+")
+    position = 0
+    tokens: list[str] = []
+    while position < len(value):
+        match = token_pattern.match(value, position)
+        if not match:
+            return False
+        token = match.group(0)
+        position = match.end()
+        if not token.isspace() and not re.fullmatch(r"[\s,]+", token):
+            tokens.append(token)
+    if not tokens or tokens[0] not in {"M", "m"}:
+        return False
+    arity = {"M": 2, "L": 2, "T": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "A": 7, "Z": 0}
+    command = None
+    numbers: list[float] = []
+    def group_valid(active: str | None, values: list[float]) -> bool:
+        if active is None:
+            return not values
+        size = arity[active.upper()]
+        if size == 0:
+            return not values
+        if not values or len(values) % size:
+            return False
+        if active.upper() == "A":
+            for offset in range(0, len(values), 7):
+                group = values[offset:offset + 7]
+                if group[0] < 0 or group[1] < 0 or group[3] not in {0, 1} or group[4] not in {0, 1}:
+                    return False
+        return True
+    for token in tokens:
+        if re.fullmatch(r"[A-Za-z]", token):
+            if not group_valid(command, numbers):
+                return False
+            command, numbers = token, []
+        else:
+            try:
+                value_number = float(token)
+            except ValueError:
+                return False
+            if not math.isfinite(value_number) or command is None:
+                return False
+            numbers.append(value_number)
+    return group_valid(command, numbers)
 
 
 def apply_operation(document: minidom.Document, operation: dict[str, Any], declared: set[str]) -> None:
@@ -199,8 +248,8 @@ def apply_operation(document: minidom.Document, operation: dict[str, Any], decla
             })
             new_element(document, parent, "circle", attributes)
         else:
-            if not isinstance(operation.get("d"), str) or not operation["d"].strip():
-                raise ValueError("add_path requires nonempty SVG path d")
+            if not isinstance(operation.get("d"), str) or not valid_path_data(operation["d"]):
+                raise ValueError("add_path requires syntactically valid SVG path data with a moveto and correct command arity")
             attributes.update({
                 "d": operation["d"], "fill": operation.get("fill", "none"), "stroke": operation.get("stroke", "#17232D"),
                 "stroke-width": number(operation, "stroke_width", True) if "stroke_width" in operation else 2,

@@ -8,7 +8,7 @@ Use `chart_build.py SPEC.json --out-dir OUTPUT_DIR`. The builder reads actual CS
 {
   "schema_version": "1.0",
   "case_id": "synthetic-example",
-  "data": "/app/work/source_table.csv",
+  "data": "/input/source_table.csv",
   "delimiter": ",",
   "chart_type": "line",
   "title": "Source-bound response",
@@ -53,4 +53,4 @@ Use `chart_build.py SPEC.json --out-dir OUTPUT_DIR`. The builder reads actual CS
 
 The output includes `chart.svg`, `chart.pdf`, `chart.png`, and `chart_mapping.json`. The mapping report contains SHA-256 and row counts for the data, exact source columns, used/skipped row numbers, numeric ranges, axis mapping, renderer/font settings, output sizes, uncertainties, and changes. Inspect the actual PNG and check every axis/legend/value mapping against the source table.
 
-Never convert nonnumeric entries to zero. Rows missing required x/y values are skipped individually and reported with their original row numbers; any skipped row makes the chart status `partial` and the CLI returns 3. If no complete rows remain, the script fails. Duplicate categories within a bar series are rejected rather than overplotted. Error bars require a real source column; do not derive uncertainties from visual estimates. All series `source_ids` must resolve to a nonempty source ledger whose files exist under the declared source root.
+Never convert nonnumeric entries to zero. Rows missing required x/y values are skipped individually and reported with their original row numbers; any skipped row makes the chart status `partial` and the CLI returns 3. If no complete rows remain, the script fails. Duplicate categories within a bar series are rejected rather than overplotted. Error bars require a real source column; do not derive uncertainties from visual estimates. All series `source_ids` must resolve to a nonempty source ledger whose files exist under the declared source root. Each series must cite the exact fingerprinted data file being plotted; citing only a different table or paper does not satisfy the data mapping.

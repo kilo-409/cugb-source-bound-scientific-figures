@@ -35,7 +35,10 @@ def _ranks(ir: dict[str, Any]) -> tuple[dict[str, int], list[str]]:
         cyclic = sorted(node_id for node_id, degree in incoming.items() if degree > 0)
         cycle_errors.append("Non-loop edges contain a cycle involving: " + ", ".join(cyclic))
         order.extend(cyclic)
-    ranks = {node_id: int(item.get("rank", 0)) for node_id, item in nodes.items() if isinstance(item.get("rank", 0), int)}
+    ranks = {
+        node_id: int(item["rank"]) for node_id, item in nodes.items()
+        if "rank" in item and isinstance(item["rank"], int) and not isinstance(item["rank"], bool)
+    }
     for node_id in order:
         if node_id in ranks:
             continue

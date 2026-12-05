@@ -103,6 +103,9 @@ def render(spec: dict[str, Any], out_dir: Path, source_root: str | Path | None =
     if ledger_errors:
         raise ValueError(json.dumps(ledger_errors, ensure_ascii=False))
     declared_sources = {source["id"] for source in verified_sources}
+    data_source_ids = {source["id"] for source in verified_sources if Path(source["resolved_path"]) == data_path}
+    if not data_source_ids:
+        raise ValueError(f"The plotted data file {data_path} must be fingerprinted as at least one source ledger entry")
     uncertainty_targets = targeted_uncertainties(spec)
     delimiter = spec.get("delimiter", "\t" if data_path.suffix.lower() == ".tsv" else ",")
     headers, rows = read_rows(data_path, delimiter)
@@ -116,6 +119,8 @@ def render(spec: dict[str, Any], out_dir: Path, source_root: str | Path | None =
         unknown = set(item["source_ids"]) - declared_sources
         if unknown:
             raise ValueError(f"Series {item['id']} has undeclared source IDs: {sorted(unknown)}")
+        if not set(item["source_ids"]).intersection(data_source_ids):
+            raise ValueError(f"Series {item['id']} must cite the actual plotted data file, not only a different source")
         if item.get("status", "observed") != "observed" and item["id"] not in uncertainty_targets:
             raise ValueError(f"Non-observed series {item['id']} requires a targeted uncertainty")
     if chart_type == "bar":
